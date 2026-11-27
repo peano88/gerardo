@@ -415,6 +415,9 @@ func (s *diffScreen) handleKey(key string) (screen, tea.Cmd) {
 		s.jumpThread(1)
 	case "[":
 		s.jumpThread(-1)
+	case "f":
+		s.dialog = newFilePicker(s.paths, s.index, s.moveTo)
+		return s, textinput.Blink
 	case "tab":
 		return s, s.moveTo(s.index + 1)
 	case "shift+tab":
@@ -880,7 +883,7 @@ func (s *diffScreen) Status() string {
 		return dimStyle.Render("VISUAL "+where) + "   " + keyHints("j/k", "extend", "c", "comment", "E", "suggest edit", "esc", "cancel")
 	}
 	help := dimStyle.Render(fmt.Sprintf("[%d/%d] %s · %d threads (%d open, %d drafts)", s.index+1, len(s.paths), s.rng, len(s.threads), unresolved, drafts)) + "   " +
-		keyHints("]/[", "thread", "c", "comment", "r", "reply", "A/D", "ack/done", "s", s.layoutHint(), "p", "patch sets", "v", "publish", "?", "help")
+		keyHints("tab", "next file", "f", "files", "]/[", "thread", "c", "comment", "r", "reply", "A/D", "ack/done", "s", s.layoutHint(), "p", "patch sets", "v", "publish", "?", "help")
 	if s.query != "" {
 		help = fmt.Sprintf("/%s: %d matches · %s", s.query, len(s.rendered.matchRows), help)
 	}
@@ -929,6 +932,7 @@ const diffHelp = `Motions
   h / l, ← / →, 0     scroll left / right / back to the start
   ] / [               next / previous thread
   tab / shift-tab     next / previous file
+  f                   pick a file of the change, filtered by typing
 
 Search
   /                   search as you type, case-insensitive unless the

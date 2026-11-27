@@ -2,6 +2,7 @@ package ui
 
 import (
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -421,5 +422,35 @@ func TestIntegrationSuggestEdit(t *testing.T) {
 			}
 			d.expect("suggested change:", "+ var maxAttempts = 5")
 		})
+	}
+}
+
+func TestIntegrationFilePicker(t *testing.T) {
+	d := newDriver(t, "change:4210")
+	d.press("enter", "f", "enter")
+	if s, ok := d.top().(*diffScreen); !ok || s.path() != "/COMMIT_MSG" {
+		t.Fatalf("got %T", d.top())
+	}
+	d.press("f")
+	d.expect("Files (3)", "httpclient/client_test.go")
+	if !regexp.MustCompile(`Commit message +current`).MatchString(d.view()) {
+		t.Fatalf("the current file should be marked:\n%s", d.view())
+	}
+	for _, r := range "test" {
+		d.press(string(r))
+	}
+	if v := d.view(); strings.Contains(v, "client.go ") || strings.Contains(v, "Commit message") {
+		t.Fatalf("the filter should keep client_test.go only:\n%s", v)
+	}
+	d.press("enter")
+	if s := d.top().(*diffScreen); s.path() != "httpclient/client_test.go" || s.dialog != nil {
+		t.Fatalf("enter should open the diff of the file picked, got %s", s.path())
+	}
+	d.expect("func TestDoRetriesUnavailable")
+
+	// Back on the files, the cursor is on the file picked.
+	d.press("q")
+	if f := d.top().(*filesScreen); f.paths[f.cursor] != "httpclient/client_test.go" {
+		t.Fatalf("got cursor on %s", f.paths[f.cursor])
 	}
 }
