@@ -27,7 +27,7 @@ import (
 const docs = "https://gerrit-documentation.storage.googleapis.com/"
 
 // pages are the documentation pages of the endpoints gerardo uses.
-var pages = []string{"rest-api-changes.html", "rest-api-accounts.html"}
+var pages = []string{"rest-api-changes.html", "rest-api-accounts.html", "rest-api-config.html"}
 
 func main() {
 	out := flag.String("out", ".", "directory to write the snapshots to")

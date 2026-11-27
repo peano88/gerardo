@@ -253,3 +253,14 @@ func TestParentChange(t *testing.T) {
 		t.Fatal("a merged parent is part of the branch, not a parent change")
 	}
 }
+
+func TestVersionAtLeast(t *testing.T) {
+	for v, want := range map[string]bool{
+		"3.10.0": true, "3.10.1-12-gabcdef": true, "3.15.0": true, "4.0": true,
+		"3.9.11": false, "3.3": false, "2.16.28": false, "": false, "dev": false,
+	} {
+		if got := VersionAtLeast(v, 3, 10); got != want {
+			t.Errorf("%q: got %v, want %v", v, got, want)
+		}
+	}
+}

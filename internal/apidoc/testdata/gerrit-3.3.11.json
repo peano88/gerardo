@@ -87,6 +87,10 @@
         "optional": true
       }
     },
+    "AccountsConfigInfo": {
+      "default_display_name": {},
+      "visibility": {}
+    },
     "ActionInfo": {
       "enabled": {
         "optional": true
@@ -149,6 +153,36 @@
         "optional": true
       }
     },
+    "AuthInfo": {
+      "contributor_agreements": {},
+      "edit_full_name_url": {
+        "optional": true
+      },
+      "editable_account_fields": {},
+      "git_basic_auth_policy": {
+        "optional": true
+      },
+      "http_password_url": {
+        "optional": true
+      },
+      "login_text": {
+        "optional": true
+      },
+      "login_url": {
+        "optional": true
+      },
+      "register_text": {
+        "optional": true
+      },
+      "register_url": {
+        "optional": true
+      },
+      "switch_account_url": {
+        "optional": true
+      },
+      "type": {},
+      "use_contributor_agreements": {}
+    },
     "AvatarInfo": {
       "height": {},
       "url": {},
@@ -161,26 +195,36 @@
       "ranges": {},
       "time": {}
     },
+    "CacheInfo": {
+      "average_get": {
+        "optional": true
+      },
+      "entries": {},
+      "hit_ratio": {},
+      "name": {},
+      "type": {}
+    },
+    "CacheOperationInput": {
+      "caches": {
+        "optional": true
+      },
+      "operation": {}
+    },
     "CapabilityInfo": {
-      "accessDatabase": {},
-      "administrateServer": {},
-      "createAccount": {},
-      "createGroup": {},
-      "createProject": {},
-      "emailReviewers": {},
-      "flushCaches": {},
-      "killTask": {},
-      "maintainServer": {},
-      "priority": {},
-      "queryLimit": {},
-      "runAs": {},
-      "runGC": {},
-      "streamEvents": {},
-      "viewAllAccounts": {},
-      "viewCaches": {},
-      "viewConnections": {},
-      "viewPlugins": {},
-      "viewQueue": {}
+      "id": {},
+      "name": {}
+    },
+    "ChangeConfigInfo": {
+      "allow_blame": {},
+      "disable_private_changes": {},
+      "enable_assignee": {},
+      "enable_attention_set": {},
+      "large_change": {},
+      "mergeability_computation_behavior": {},
+      "reply_label": {},
+      "reply_tooltip": {},
+      "submit_whole_topic": {},
+      "update_delay": {}
     },
     "ChangeEditInput": {
       "new_path": {
@@ -195,6 +239,9 @@
     },
     "ChangeEditMessageInput": {
       "message": {}
+    },
+    "ChangeIndexConfigInfo": {
+      "index_mergeable": {}
     },
     "ChangeInfo": {
       "_more_changes": {
@@ -365,6 +412,15 @@
         "optional": true
       }
     },
+    "CheckAccountExternalIdsResultInfo": {
+      "problems": {}
+    },
+    "CheckAccountsResultInfo": {
+      "problems": {}
+    },
+    "CheckGroupsResultInfo": {
+      "problems": {}
+    },
     "CherryPickInput": {
       "allow_conflicts": {
         "optional": true
@@ -498,6 +554,41 @@
       "notify_details": {
         "optional": true
       }
+    },
+    "ConfigUpdateEntryInfo": {
+      "config_key": {},
+      "new_value": {},
+      "old_value": {}
+    },
+    "ConfigUpdateInfo": {
+      "applied": {},
+      "rejected": {}
+    },
+    "ConsistencyCheckInfo": {
+      "check_account_external_ids_result": {
+        "optional": true
+      },
+      "check_accounts_result": {
+        "optional": true
+      },
+      "check_groups_result": {
+        "optional": true
+      }
+    },
+    "ConsistencyCheckInput": {
+      "check_account_external_ids": {
+        "optional": true
+      },
+      "check_accounts": {
+        "optional": true
+      },
+      "check_groups": {
+        "optional": true
+      }
+    },
+    "ConsistencyProblemInfo": {
+      "message": {},
+      "status": {}
     },
     "ContextLine": {
       "context_line": {},
@@ -689,6 +780,17 @@
     "DisplayNameInput": {
       "display_name": {}
     },
+    "DownloadInfo": {
+      "archives": {},
+      "schemes": {}
+    },
+    "DownloadSchemeInfo": {
+      "clone_commands": {},
+      "commands": {},
+      "is_auth_required": {},
+      "is_auth_supported": {},
+      "url": {}
+    },
     "EditFileInfo": {
       "web_links": {
         "optional": true
@@ -722,6 +824,9 @@
       "syntax_highlighting": {},
       "tab_size": {}
     },
+    "EmailConfirmationInput": {
+      "token": {}
+    },
     "EmailInfo": {
       "email": {},
       "pending_confirmation": {},
@@ -731,6 +836,17 @@
       "email": {},
       "no_confirmation": {},
       "preferred": {}
+    },
+    "EntriesInfo": {
+      "disk": {
+        "optional": true
+      },
+      "mem": {
+        "optional": true
+      },
+      "space": {
+        "optional": true
+      }
     },
     "FetchInfo": {
       "commands": {
@@ -770,6 +886,18 @@
       "fix_id": {},
       "replacements": {}
     },
+    "GerritInfo": {
+      "all_projects_name": {},
+      "all_users_name": {},
+      "doc_search": {},
+      "doc_url": {
+        "optional": true
+      },
+      "edit_gpg_keys": {},
+      "report_bug_url": {
+        "optional": true
+      }
+    },
     "GitPersonInfo": {
       "date": {},
       "email": {},
@@ -800,6 +928,12 @@
         "optional": true
       }
     },
+    "HitRatioInfo": {
+      "disk": {
+        "optional": true
+      },
+      "mem": {}
+    },
     "HttpPasswordInput": {
       "generate": {},
       "http_password": {
@@ -812,6 +946,26 @@
         "optional": true
       },
       "tags": {}
+    },
+    "IndexChangesInput": {
+      "changes": {}
+    },
+    "IndexConfigInfo": {
+      "change": {}
+    },
+    "JvmSummaryInfo": {
+      "current_working_directory": {},
+      "host": {
+        "optional": true
+      },
+      "os_arch": {},
+      "os_name": {},
+      "os_version": {},
+      "site": {},
+      "user": {},
+      "vm_name": {},
+      "vm_vendor": {},
+      "vm_version": {}
     },
     "LabelInfo": {
       "all": {
@@ -842,6 +996,16 @@
       "values": {
         "optional": true
       }
+    },
+    "MemSummaryInfo": {
+      "buffers": {},
+      "free": {},
+      "max": {},
+      "open_files": {
+        "optional": true
+      },
+      "total": {},
+      "used": {}
     },
     "MergeInput": {
       "allow_conflicts": {
@@ -911,6 +1075,9 @@
       "resource_host": {},
       "type": {},
       "username": {}
+    },
+    "PluginConfigInfo": {
+      "has_avatars": {}
     },
     "PreferencesInfo": {
       "change_table": {},
@@ -1040,6 +1207,11 @@
     },
     "RebaseInput": {
       "base": {
+        "optional": true
+      }
+    },
+    "ReceiveInfo": {
+      "enableSignedPush": {
         "optional": true
       }
     },
@@ -1261,6 +1433,27 @@
       "filters": {},
       "rule": {}
     },
+    "ServerInfo": {
+      "accounts": {},
+      "auth": {},
+      "change": {},
+      "default_theme": {
+        "optional": true
+      },
+      "download": {},
+      "gerrit": {},
+      "index": {},
+      "note_db_enabled": {},
+      "plugin": {},
+      "receive": {
+        "optional": true
+      },
+      "sshd": {
+        "optional": true
+      },
+      "suggest": {},
+      "user": {}
+    },
     "SshKeyInfo": {
       "algorithm": {},
       "comment": {
@@ -1321,6 +1514,9 @@
       "changes": {},
       "non_visible_changes": {}
     },
+    "SuggestInfo": {
+      "from": {}
+    },
     "SuggestedReviewerInfo": {
       "account": {
         "optional": true
@@ -1333,6 +1529,58 @@
         "optional": true
       }
     },
+    "SummaryInfo": {
+      "jvm_summary": {
+        "optional": true
+      },
+      "mem_summary": {},
+      "task_summary": {},
+      "thread_summary": {}
+    },
+    "TaskInfo": {
+      "command": {},
+      "delay": {},
+      "id": {},
+      "project": {
+        "optional": true
+      },
+      "remote_name": {
+        "optional": true
+      },
+      "start_time": {},
+      "state": {}
+    },
+    "TaskSummaryInfo": {
+      "ready": {
+        "optional": true
+      },
+      "running": {
+        "optional": true
+      },
+      "sleeping": {
+        "optional": true
+      },
+      "total": {
+        "optional": true
+      }
+    },
+    "ThreadSummaryInfo": {
+      "counts": {},
+      "cpus": {},
+      "threads": {}
+    },
+    "TopMenuEntryInfo": {
+      "items": {},
+      "name": {}
+    },
+    "TopMenuItemInfo": {
+      "id": {
+        "optional": true
+      },
+      "name": {},
+      "target": {},
+      "url": {}
+    },
     "TopicInput": {
       "topic": {
         "optional": true
@@ -1341,6 +1589,9 @@
     "TrackingIdInfo": {
       "id": {},
       "system": {}
+    },
+    "UserConfigInfo": {
+      "anonymous_coward_name": {}
     },
     "UsernameInput": {
       "username": {}
@@ -1376,6 +1627,7 @@
     "DELETE /changes/{change-id}/revisions/{revision-id}/drafts/{draft-id}",
     "DELETE /changes/{change-id}/revisions/{revision-id}/files/{file-id}/reviewed",
     "DELETE /changes/{change-id}/topic",
+    "DELETE /config/server/tasks/{task-id}",
     "GET /accounts/",
     "GET /accounts/{account-id}",
     "GET /accounts/{account-id}/active",
@@ -1453,6 +1705,18 @@
     "GET /changes/{change-id}/suggest_reviewers?q=J\u0026n=5\u0026exclude-groups",
     "GET /changes/{change-id}/suggest_reviewers?q=J\u0026reviewer-state=CC",
     "GET /changes/{change-id}/topic",
+    "GET /config/server/caches/",
+    "GET /config/server/caches/{cache-name}",
+    "GET /config/server/capabilities",
+    "GET /config/server/info",
+    "GET /config/server/preferences",
+    "GET /config/server/preferences.diff",
+    "GET /config/server/preferences.edit",
+    "GET /config/server/summary",
+    "GET /config/server/tasks/",
+    "GET /config/server/tasks/{task-id}",
+    "GET /config/server/top-menus",
+    "GET /config/server/version",
     "POST /accounts/{account-id}/drafts:delete",
     "POST /accounts/{account-id}/external.ids:delete",
     "POST /accounts/{account-id}/gpgkeys",
@@ -1485,6 +1749,10 @@
     "POST /changes/{change-id}/revisions/{revision-id}/test.submit_type",
     "POST /changes/{change-id}/submit",
     "POST /changes/{change-id}/wip",
+    "POST /config/server/caches/",
+    "POST /config/server/caches/{cache-name}/flush",
+    "POST /config/server/check.consistency",
+    "POST /config/server/reload",
     "PUT /accounts/{account-id}/active",
     "PUT /accounts/{account-id}/agreements",
     "PUT /accounts/{account-id}/displayname",
@@ -1509,7 +1777,11 @@
     "PUT /changes/{change-id}/revisions/{revision-id}/files/{file-id}/reviewed",
     "PUT /changes/{change-id}/topic",
     "PUT /changes/{change-id}/unignore",
-    "PUT /changes/{change-id}/unreviewed"
+    "PUT /changes/{change-id}/unreviewed",
+    "PUT /config/server/email.confirm",
+    "PUT /config/server/preferences",
+    "PUT /config/server/preferences.diff",
+    "PUT /config/server/preferences.edit"
   ],
   "examples": [
     {
@@ -2851,6 +3123,321 @@
         "green",
         "red"
       ]
+    },
+    {
+      "request": "GET /config/server/version",
+      "response": "2.7"
+    },
+    {
+      "request": "POST /config/server/reload",
+      "response": {
+        "rejected": [],
+        "applied": [
+          {
+            "config_key": "addreviewer.maxAllowed",
+            "old_value": "20",
+            "new_value": "15"
+          }
+        ]
+      }
+    },
+    {
+      "request": "GET /config/server/caches/?format=LIST",
+      "response": [
+        "accounts",
+        "adv_bases",
+        "change_kind",
+        "changes",
+        "conflicts",
+        "diff",
+        "diff_intraline",
+        "git_tags",
+        "groups",
+        "groups_bymember",
+        "groups_byname",
+        "groups_bysubgroup",
+        "groups_byuuid",
+        "groups_external",
+        "permission_sort",
+        "plugin_resources",
+        "project_list",
+        "projects",
+        "prolog_rules",
+        "quota-repo_size",
+        "sshkeys",
+        "web_sessions"
+      ]
+    },
+    {
+      "request": "GET /config/server/caches/projects",
+      "response": {
+        "name": "projects",
+        "type": "MEM",
+        "entries": {
+          "mem": 35
+        },
+        "average_get": " 8.6ms",
+        "hit_ratio": {
+          "mem": 99
+        }
+      }
+    },
+    {
+      "request": "GET /config/server/capabilities/",
+      "response": {
+        "accessDatabase": {
+          "id": "accessDatabase",
+          "name": "Access Database"
+        },
+        "administrateServer": {
+          "id": "administrateServer",
+          "name": "Administrate Server"
+        },
+        "createAccount": {
+          "id": "createAccount",
+          "name": "Create Account"
+        },
+        "createGroup": {
+          "id": "createGroup",
+          "name": "Create Group"
+        },
+        "createProject": {
+          "id": "createProject",
+          "name": "Create Project"
+        },
+        "emailReviewers": {
+          "id": "emailReviewers",
+          "name": "Email Reviewers"
+        },
+        "flushCaches": {
+          "id": "flushCaches",
+          "name": "Flush Caches"
+        },
+        "killTask": {
+          "id": "killTask",
+          "name": "Kill Task"
+        },
+        "priority": {
+          "id": "priority",
+          "name": "Priority"
+        },
+        "queryLimit": {
+          "id": "queryLimit",
+          "name": "Query Limit"
+        },
+        "runGC": {
+          "id": "runGC",
+          "name": "Run Garbage Collection"
+        },
+        "streamEvents": {
+          "id": "streamEvents",
+          "name": "Stream Events"
+        },
+        "viewCaches": {
+          "id": "viewCaches",
+          "name": "View Caches"
+        },
+        "viewConnections": {
+          "id": "viewConnections",
+          "name": "View Connections"
+        },
+        "viewPlugins": {
+          "id": "viewPlugins",
+          "name": "View Plugins"
+        },
+        "viewQueue": {
+          "id": "viewQueue",
+          "name": "View Queue"
+        }
+      }
+    },
+    {
+      "request": "GET /config/server/tasks/",
+      "response": [
+        {
+          "id": "1e688bea",
+          "state": "SLEEPING",
+          "start_time": "2014-06-11 12:58:51.991000000",
+          "delay": 3453,
+          "command": "Reload Submit Queue"
+        },
+        {
+          "id": "3e6d4ffa",
+          "state": "SLEEPING",
+          "start_time": "2014-06-11 12:58:51.508000000",
+          "delay": 3287966,
+          "command": "Log File Compressor"
+        }
+      ]
+    },
+    {
+      "request": "GET /config/server/tasks/1e688bea",
+      "response": {
+        "id": "1e688bea",
+        "state": "SLEEPING",
+        "start_time": "2014-06-11 12:58:51.991000000",
+        "delay": 3453,
+        "command": "Reload Submit Queue"
+      }
+    },
+    {
+      "request": "GET /config/server/top-menus",
+      "response": [
+        {
+          "name": "Top Menu Entry",
+          "items": [
+            {
+              "url": "http://gerrit.googlecode.com/",
+              "name": "Gerrit",
+              "target": "_blank"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "request": "GET /a/config/server/preferences",
+      "response": {
+        "changes_per_page": 25,
+        "download_command": "CHECKOUT",
+        "date_format": "STD",
+        "time_format": "HHMM_12",
+        "diff_view": "SIDE_BY_SIDE",
+        "size_bar_in_change_table": true,
+        "mute_common_path_prefixes": true,
+        "publish_comments_on_push": true,
+        "my": [
+          {
+            "url": "#/dashboard/self",
+            "name": "Changes"
+          },
+          {
+            "url": "#/q/has:draft",
+            "name": "Draft Comments"
+          },
+          {
+            "url": "#/q/has:edit",
+            "name": "Edits"
+          },
+          {
+            "url": "#/q/is:watched+is:open",
+            "name": "Watched Changes"
+          },
+          {
+            "url": "#/q/is:starred",
+            "name": "Starred Changes"
+          },
+          {
+            "url": "#/groups/self",
+            "name": "Groups"
+          }
+        ],
+        "email_strategy": "ENABLED"
+      }
+    },
+    {
+      "request": "PUT /a/config/server/preferences",
+      "response": {
+        "changes_per_page": 50,
+        "download_command": "CHECKOUT",
+        "date_format": "STD",
+        "time_format": "HHMM_12",
+        "diff_view": "SIDE_BY_SIDE",
+        "size_bar_in_change_table": true,
+        "mute_common_path_prefixes": true,
+        "publish_comments_on_push": true,
+        "my": [
+          {
+            "url": "#/dashboard/self",
+            "name": "Changes"
+          },
+          {
+            "url": "#/q/has:draft",
+            "name": "Draft Comments"
+          },
+          {
+            "url": "#/q/has:edit",
+            "name": "Edits"
+          },
+          {
+            "url": "#/q/is:watched+is:open",
+            "name": "Watched Changes"
+          },
+          {
+            "url": "#/q/is:starred",
+            "name": "Starred Changes"
+          },
+          {
+            "url": "#/groups/self",
+            "name": "Groups"
+          }
+        ],
+        "email_strategy": "ENABLED"
+      }
+    },
+    {
+      "request": "GET /a/config/server/preferences.diff",
+      "response": {
+        "context": 10,
+        "tab_size": 8,
+        "line_length": 100,
+        "cursor_blink_rate": 0,
+        "intraline_difference": true,
+        "show_line_endings": true,
+        "show_tabs": true,
+        "show_whitespace_errors": true,
+        "syntax_highlighting": true,
+        "auto_hide_diff_table_header": true,
+        "theme": "DEFAULT",
+        "ignore_whitespace": "IGNORE_NONE"
+      }
+    },
+    {
+      "request": "PUT /a/config/server/preferences.diff",
+      "response": {
+        "context": 10,
+        "tab_size": 8,
+        "line_length": 80,
+        "cursor_blink_rate": 0,
+        "intraline_difference": true,
+        "show_line_endings": true,
+        "show_tabs": true,
+        "show_whitespace_errors": true,
+        "syntax_highlighting": true,
+        "auto_hide_diff_table_header": true,
+        "theme": "DEFAULT",
+        "ignore_whitespace": "IGNORE_NONE"
+      }
+    },
+    {
+      "request": "GET /a/config/server/preferences.edit",
+      "response": {
+        "tab_size": 8,
+        "line_length": 100,
+        "indent_unit": 2,
+        "cursor_blink_rate": 0,
+        "show_tabs": true,
+        "syntax_highlighting": true,
+        "match_brackets": true,
+        "auto_close_brackets": true,
+        "theme": "DEFAULT",
+        "key_map_type": "DEFAULT"
+      }
+    },
+    {
+      "request": "PUT /a/config/server/preferences.edit",
+      "response": {
+        "tab_size": 8,
+        "line_length": 80,
+        "indent_unit": 2,
+        "cursor_blink_rate": 0,
+        "show_tabs": true,
+        "syntax_highlighting": true,
+        "match_brackets": true,
+        "auto_close_brackets": true,
+        "theme": "DEFAULT",
+        "key_map_type": "DEFAULT"
+      }
     }
   ]
 }

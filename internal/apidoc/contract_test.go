@@ -21,30 +21,39 @@ import (
 
 // entities maps the API types of the client to the documented entities.
 var entities = map[reflect.Type]string{
-	reflect.TypeFor[gerrit.AccountInfo]():       "AccountInfo",
-	reflect.TypeFor[gerrit.ActionInfo]():        "ActionInfo",
-	reflect.TypeFor[gerrit.ApprovalInfo]():      "ApprovalInfo",
-	reflect.TypeFor[gerrit.AttentionSetInfo]():  "AttentionSetInfo",
-	reflect.TypeFor[gerrit.ChangeInfo]():        "ChangeInfo",
-	reflect.TypeFor[gerrit.ChangeMessageInfo](): "ChangeMessageInfo",
-	reflect.TypeFor[gerrit.CommentInfo]():       "CommentInfo",
-	reflect.TypeFor[gerrit.CommentInput]():      "CommentInput",
-	reflect.TypeFor[gerrit.CommentRange]():      "CommentRange",
-	reflect.TypeFor[gerrit.CommitInfo]():        "CommitInfo",
-	reflect.TypeFor[gerrit.CherryPickInput]():   "CherryPickInput",
-	reflect.TypeFor[gerrit.DiffContent]():       "DiffContent",
-	reflect.TypeFor[gerrit.DiffFileMeta]():      "DiffFileMetaInfo",
-	reflect.TypeFor[gerrit.DiffInfo]():          "DiffInfo",
-	reflect.TypeFor[gerrit.FileInfo]():          "FileInfo",
-	reflect.TypeFor[gerrit.HashtagsInput]():     "HashtagsInput",
-	reflect.TypeFor[gerrit.LabelInfo]():         "LabelInfo",
-	reflect.TypeFor[gerrit.RebaseInput]():       "RebaseInput",
-	reflect.TypeFor[gerrit.RelatedChangeInfo](): "RelatedChangeAndCommitInfo",
-	reflect.TypeFor[gerrit.RevisionInfo]():      "RevisionInfo",
-	reflect.TypeFor[gerrit.ReviewInput]():       "ReviewInput",
+	reflect.TypeFor[gerrit.AccountInfo]():        "AccountInfo",
+	reflect.TypeFor[gerrit.ActionInfo]():         "ActionInfo",
+	reflect.TypeFor[gerrit.ApprovalInfo]():       "ApprovalInfo",
+	reflect.TypeFor[gerrit.AttentionSetInfo]():   "AttentionSetInfo",
+	reflect.TypeFor[gerrit.ChangeInfo]():         "ChangeInfo",
+	reflect.TypeFor[gerrit.ChangeMessageInfo]():  "ChangeMessageInfo",
+	reflect.TypeFor[gerrit.CommentInfo]():        "CommentInfo",
+	reflect.TypeFor[gerrit.CommentInput]():       "CommentInput",
+	reflect.TypeFor[gerrit.CommentRange]():       "CommentRange",
+	reflect.TypeFor[gerrit.CommitInfo]():         "CommitInfo",
+	reflect.TypeFor[gerrit.CherryPickInput]():    "CherryPickInput",
+	reflect.TypeFor[gerrit.DiffContent]():        "DiffContent",
+	reflect.TypeFor[gerrit.DiffFileMeta]():       "DiffFileMetaInfo",
+	reflect.TypeFor[gerrit.DiffInfo]():           "DiffInfo",
+	reflect.TypeFor[gerrit.FileInfo]():           "FileInfo",
+	reflect.TypeFor[gerrit.FixReplacementInfo](): "FixReplacementInfo",
+	reflect.TypeFor[gerrit.FixSuggestionInfo]():  "FixSuggestionInfo",
+	reflect.TypeFor[gerrit.HashtagsInput]():      "HashtagsInput",
+	reflect.TypeFor[gerrit.LabelInfo]():          "LabelInfo",
+	reflect.TypeFor[gerrit.RebaseInput]():        "RebaseInput",
+	reflect.TypeFor[gerrit.RelatedChangeInfo]():  "RelatedChangeAndCommitInfo",
+	reflect.TypeFor[gerrit.RevisionInfo]():       "RevisionInfo",
+	reflect.TypeFor[gerrit.ReviewInput]():        "ReviewInput",
 }
 
 type comments = map[string][]gerrit.CommentInfo
+
+// newer are the fields the client uses only with the Gerrit versions
+// documenting them, from the version given as major and minor.
+var newer = map[string][2]int{
+	"CommentInfo.fix_suggestions":  {3, 10},
+	"CommentInput.fix_suggestions": {3, 10},
+}
 
 // responses are the types the client decodes the responses of endpoints into.
 var responses = map[string]func() any{
@@ -53,6 +62,7 @@ var responses = map[string]func() any{
 	"GET /changes/":                                                         func() any { return &[]gerrit.ChangeInfo{} },
 	"GET /changes/{change-id}":                                              func() any { return &gerrit.ChangeInfo{} },
 	"GET /changes/{change-id}/comments":                                     func() any { return &comments{} },
+	"GET /config/server/version":                                            func() any { return new(string) },
 	"POST /changes/{change-id}/hashtags":                                    func() any { return &[]string{} },
 	"POST /changes/{change-id}/revert":                                      func() any { return &gerrit.ChangeInfo{} },
 	"POST /changes/{change-id}/revisions/{revision-id}/cherrypick":          func() any { return &gerrit.ChangeInfo{} },
@@ -112,6 +122,8 @@ func clientRequests(t *testing.T) []string {
 	call("SuggestAccounts", err)
 	_, err = c.Self(ctx)
 	call("Self", err)
+	_, err = c.ServerVersion(ctx)
+	call("ServerVersion", err)
 	_, err = c.GetChange(ctx, "4210")
 	call("GetChange", err)
 	_, err = c.ListFiles(ctx, "4210", "3", 1)
@@ -226,7 +238,7 @@ func TestContract(t *testing.T) {
 				newValue := responses[e]
 				// Several queries at once answer a list per query: the
 				// client sends one.
-				if !ok || !used[e] || newValue == nil || strings.Count(ex.Request, "q=") > 1 {
+				if !ok || !used[e] || newValue == nil || strings.Count(ex.Request, "q=") > 1 || strings.Contains(ex.Request, "?verbose") {
 					continue
 				}
 				if err := json.Unmarshal(ex.Response, newValue()); err != nil {
@@ -253,6 +265,9 @@ func checkFields(t *testing.T, spec apidoc.Spec, typ reflect.Type, entity string
 		}
 		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 		if name == "" || name == "-" {
+			continue
+		}
+		if since, ok := newer[typ.Name()+"."+name]; ok && !gerrit.VersionAtLeast(spec.Version, since[0], since[1]) {
 			continue
 		}
 		if _, ok := fields[name]; !ok {

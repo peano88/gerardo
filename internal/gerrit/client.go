@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -22,6 +23,9 @@ type Client struct {
 	user     string
 	password string
 	http     *http.Client
+
+	versionMu sync.Mutex
+	version   string
 }
 
 // NewClient creates a client authenticating with a Gerrit HTTP password.
@@ -191,6 +195,40 @@ func withPaths(comments map[string][]CommentInfo) map[string][]CommentInfo {
 		}
 	}
 	return comments
+}
+
+// ServerVersion returns the version of the Gerrit server, such as "3.10.1",
+// asking it once.
+func (c *Client) ServerVersion(ctx context.Context) (string, error) {
+	c.versionMu.Lock()
+	defer c.versionMu.Unlock()
+	if c.version != "" {
+		return c.version, nil
+	}
+	if err := c.get(ctx, "/config/server/version", &c.version); err != nil {
+		return "", fmt.Errorf("get server version: %w", err)
+	}
+	return c.version, nil
+}
+
+// VersionAtLeast tells whether version, such as "3.10.1-12-gabc", is at
+// least major.minor.
+func VersionAtLeast(version string, major, minor int) bool {
+	parts := strings.SplitN(version, ".", 3)
+	if len(parts) < 2 {
+		return false
+	}
+	digits := func(s string) (int, bool) {
+		end := strings.IndexFunc(s, func(r rune) bool { return r < '0' || r > '9' })
+		if end < 0 {
+			end = len(s)
+		}
+		n, err := strconv.Atoi(s[:end])
+		return n, err == nil
+	}
+	maj, ok1 := digits(parts[0])
+	mnr, ok2 := digits(parts[1])
+	return ok1 && ok2 && (maj > major || (maj == major && mnr >= minor))
 }
 
 // Self fetches the account of the authenticated user.

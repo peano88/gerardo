@@ -100,6 +100,7 @@ type Server struct {
 	changes  []*Change
 	now      time.Time
 	nextID   int
+	version  string
 	srv      *http.Server
 	// requests are the requests served, such as "GET /changes/42".
 	requests []string
@@ -108,7 +109,15 @@ type Server struct {
 // New creates a server where self is the authenticated account. Its clock
 // starts at now and moves on by a second on every change.
 func New(self gerrit.AccountInfo, now time.Time) *Server {
-	return &Server{accounts: []gerrit.AccountInfo{self}, self: self.AccountID, now: now.UTC()}
+	return &Server{accounts: []gerrit.AccountInfo{self}, self: self.AccountID, now: now.UTC(), version: "3.15.0"}
+}
+
+// SetVersion sets the Gerrit version the server tells and behaves as:
+// before 3.10, the fix suggestions of comments are ignored.
+func (s *Server) SetVersion(v string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.version = v
 }
 
 // AddAccount adds an account the changes can refer to.
@@ -377,6 +386,8 @@ func (s *Server) route(r *http.Request, seg []string) (any, error) {
 	q := r.URL.Query()
 	method := r.Method
 	switch {
+	case len(seg) == 3 && seg[0] == "config" && seg[1] == "server" && seg[2] == "version" && method == http.MethodGet:
+		return s.version, nil
 	case len(seg) == 2 && seg[0] == "accounts" && seg[1] == "self" && method == http.MethodGet:
 		return s.account(s.self), nil
 	case len(seg) == 1 && seg[0] == "accounts" && method == http.MethodGet:
@@ -658,8 +669,21 @@ func (s *Server) saveDraft(c *Change, ps int, id string, in gerrit.CommentInput)
 	if in.Path == "" {
 		return nil, errorf(http.StatusBadRequest, "path must be set")
 	}
-	d := gerrit.CommentInfo{ID: id, Path: in.Path, Line: in.Line, InReplyTo: in.InReplyTo, Message: in.Message,
+	d := gerrit.CommentInfo{ID: id, Path: in.Path, Line: in.Line, Range: in.Range, InReplyTo: in.InReplyTo, Message: in.Message,
 		PatchSet: ps, Author: s.account(s.self), Updated: gerrit.Timestamp{Time: s.tick()}, Draft: true}
+	if in.Range != nil && in.Range.EndLine != in.Line {
+		return nil, errorf(http.StatusBadRequest, "range end_line must be on line")
+	}
+	if id == "" {
+		d.ID = s.newID()
+	}
+	// Before 3.10, Gerrit ignores the field.
+	if gerrit.VersionAtLeast(s.version, 3, 10) {
+		for i, f := range in.FixSuggestions {
+			f.FixID = fmt.Sprintf("%s-fix%d", d.ID, i)
+			d.FixSuggestions = append(d.FixSuggestions, f)
+		}
+	}
 	if in.Side == gerrit.SideParent {
 		d.Side = gerrit.SideParent
 	}
@@ -667,7 +691,6 @@ func (s *Server) saveDraft(c *Change, ps int, id string, in gerrit.CommentInput)
 		d.Unresolved = *in.Unresolved
 	}
 	if id == "" {
-		d.ID = s.newID()
 		c.Drafts = append(c.Drafts, d)
 		return d, nil
 	}

@@ -34,19 +34,39 @@ type CommentInfo struct {
 	Unresolved bool          `json:"unresolved"`
 	// ChangeMessageID is the message the comment was published with.
 	ChangeMessageID string `json:"change_message_id"`
-	Draft           bool   `json:"-"`
+	// FixSuggestions are the edits proposed with the comment, since Gerrit 3.10.
+	FixSuggestions []FixSuggestionInfo `json:"fix_suggestions"`
+	Draft          bool                `json:"-"`
+}
+
+// FixSuggestionInfo is an edit proposed with a comment.
+type FixSuggestionInfo struct {
+	FixID        string               `json:"fix_id,omitempty"`
+	Description  string               `json:"description"`
+	Replacements []FixReplacementInfo `json:"replacements"`
+}
+
+// FixReplacementInfo replaces a range of a file with new content.
+type FixReplacementInfo struct {
+	Path        string        `json:"path"`
+	Range       *CommentRange `json:"range"`
+	Replacement string        `json:"replacement"`
 }
 
 // CommentInput is the payload to create or update a draft comment. A zero
 // Line makes a file-level comment.
 type CommentInput struct {
-	ID         string `json:"id,omitempty"`
-	Path       string `json:"path"`
-	Side       string `json:"side,omitempty"`
-	Line       int    `json:"line,omitempty"`
-	InReplyTo  string `json:"in_reply_to,omitempty"`
-	Message    string `json:"message"`
-	Unresolved *bool  `json:"unresolved,omitempty"`
+	ID   string `json:"id,omitempty"`
+	Path string `json:"path"`
+	Side string `json:"side,omitempty"`
+	Line int    `json:"line,omitempty"`
+	// Range is the part of the file the comment applies to, ending on Line.
+	Range      *CommentRange `json:"range,omitempty"`
+	InReplyTo  string        `json:"in_reply_to,omitempty"`
+	Message    string        `json:"message"`
+	Unresolved *bool         `json:"unresolved,omitempty"`
+	// FixSuggestions are understood by Gerrit 3.10 and later.
+	FixSuggestions []FixSuggestionInfo `json:"fix_suggestions,omitempty"`
 }
 
 // Special comment paths.
