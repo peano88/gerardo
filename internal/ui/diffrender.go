@@ -437,6 +437,9 @@ func renderThread(t gerrit.Thread, width int) []string {
 	if root.PatchSet > 0 {
 		label += dimStyle.Render(fmt.Sprintf(" · PS%d", root.PatchSet))
 	}
+	if r := root.Range; r != nil && r.StartLine != r.EndLine {
+		label += dimStyle.Render(fmt.Sprintf(" · lines %d–%d", r.StartLine, r.EndLine))
+	}
 	label += dimStyle.Render(" · " + plural(len(t.Comments), "comment"))
 
 	indent := strings.Repeat(" ", gutterWidth)
@@ -454,9 +457,37 @@ func renderThread(t gerrit.Thread, width int) []string {
 			author = bar + draftStyle.Render("✎ DRAFT") + " " + dimStyle.Render("not published yet")
 		}
 		out = append(out, author)
-		for l := range strings.SplitSeq(wrap.Render(strings.TrimSpace(c.Message)), "\n") {
+		for _, l := range commentLines(c, wrap, width-gutterWidth-6) {
 			out = append(out, bar+"  "+l)
 		}
 	}
 	return append(out, indent+barStyle.Render("╰"+strings.Repeat("─", ruleWidth-1)))
+}
+
+// commentLines renders the message of a comment, its suggested edit, in a
+// suggestion block or a fix suggestion, as the lines it proposes.
+func commentLines(c gerrit.CommentInfo, wrap lipgloss.Style, width int) []string {
+	before, code, after, ok := suggestedCode(strings.TrimSpace(c.Message))
+	if !ok {
+		for _, f := range c.FixSuggestions {
+			for _, r := range f.Replacements {
+				code, ok = r.Replacement, true
+			}
+		}
+	}
+	var out []string
+	text := func(s string) {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, strings.Split(wrap.Render(s), "\n")...)
+		}
+	}
+	text(before)
+	if ok {
+		out = append(out, dimStyle.Render("suggested change:"))
+		for l := range strings.SplitSeq(code, "\n") {
+			out = append(out, addStyle.Render(ansi.Truncate("+ "+expandTabs(l), max(width, 10), "…")))
+		}
+	}
+	text(after)
+	return out
 }

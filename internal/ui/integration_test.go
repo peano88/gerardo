@@ -345,3 +345,81 @@ func TestIntegrationRevert(t *testing.T) {
 	d.press("f", "j", "enter")
 	d.expect("go 1.24")
 }
+
+// fakeEditor replaces the editor by edit, given the template the user would
+// edit, for the rest of the test.
+func fakeEditor(t *testing.T, edit func(template string) string) {
+	t.Helper()
+	prev := openEditor
+	t.Cleanup(func() { openEditor = prev })
+	openEditor = func(initial string, context []string, req draftRequest) tea.Cmd {
+		text := parseEditorText(edit(editorTemplate(initial, context)))
+		return func() tea.Msg { return editorClosedMsg{text: text, req: req} }
+	}
+}
+
+// openClientDiff opens the diff of httpclient/client.go of change 4210.
+func openClientDiff(t *testing.T, d *driver) *diffScreen {
+	t.Helper()
+	d.press("enter", "f", "j", "enter", "z", "R")
+	s, ok := d.top().(*diffScreen)
+	if !ok || s.path() != "httpclient/client.go" {
+		t.Fatalf("got %T", d.top())
+	}
+	return s
+}
+
+func TestIntegrationRangeComment(t *testing.T) {
+	d := newDriver(t, "change:4210")
+	fakeEditor(t, func(template string) string { return "Covers the constant and its doc\n" + template })
+	s := openClientDiff(t, d)
+
+	d.press("1", "0", "G", "V", "1", "2", "G")
+	d.expect("VISUAL lines 10–12")
+	d.press("c")
+	ch, _ := d.srv.Change(4210)
+	draft := ch.Drafts[len(ch.Drafts)-1]
+	if draft.Line != 12 || draft.Range == nil || draft.Range.StartLine != 10 || draft.Range.EndLine != 12 || draft.Range.EndCharacter != 0 {
+		t.Fatalf("got draft on line %d, range %+v", draft.Line, draft.Range)
+	}
+	if s.selection != nil {
+		t.Fatal("commenting should end the selection")
+	}
+	d.expect("lines 10–12", "Covers the constant and its doc")
+}
+
+func TestIntegrationSuggestEdit(t *testing.T) {
+	for _, tt := range []struct {
+		version string
+		fix     bool
+	}{{"3.15.0", true}, {"3.9.11", false}} {
+		t.Run(tt.version, func(t *testing.T) {
+			d := newDriver(t, "change:4210")
+			d.srv.SetVersion(tt.version)
+			fakeEditor(t, func(template string) string {
+				if !strings.Contains(template, "```suggestion\nconst maxAttempts = 5\n```") {
+					t.Fatalf("the template should hold the line to rewrite:\n%s", template)
+				}
+				return strings.Replace("Make it configurable"+template, "const maxAttempts = 5", "var maxAttempts = 5", 1)
+			})
+			openClientDiff(t, d)
+			d.press("1", "1", "G", "E")
+
+			ch, _ := d.srv.Change(4210)
+			draft := ch.Drafts[len(ch.Drafts)-1]
+			if !strings.Contains(draft.Message, "```suggestion\nvar maxAttempts = 5\n```") || draft.Range == nil || draft.Range.StartLine != 11 {
+				t.Fatalf("got draft %+v", draft)
+			}
+			if got := len(draft.FixSuggestions) == 1; got != tt.fix {
+				t.Fatalf("fix suggestions sent: %v, want %v", got, tt.fix)
+			}
+			if tt.fix {
+				r := draft.FixSuggestions[0].Replacements[0]
+				if r.Path != "httpclient/client.go" || r.Replacement != "var maxAttempts = 5" || r.Range.EndLine != 11 || r.Range.EndCharacter != len("const maxAttempts = 5") {
+					t.Fatalf("got replacement %+v, range %+v", r, r.Range)
+				}
+			}
+			d.expect("suggested change:", "+ var maxAttempts = 5")
+		})
+	}
+}

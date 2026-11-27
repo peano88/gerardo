@@ -21,6 +21,9 @@ type draftRequest struct {
 	revision string
 	draftID  string
 	input    gerrit.CommentInput
+	// fix is the part of the file a suggestion block of the message
+	// replaces, sent as a fix suggestion to servers understanding them.
+	fix *gerrit.FixReplacementInfo
 }
 
 // saveDraft creates or updates the draft of req on change.
@@ -29,6 +32,12 @@ func saveDraft(client *gerrit.Client, change int, req draftRequest, notice strin
 	return write(func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), requestTimeout)
 		defer cancel()
+		req.input.FixSuggestions = nil
+		if req.fix != nil {
+			if v, err := client.ServerVersion(ctx); err == nil && gerrit.VersionAtLeast(v, 3, 10) {
+				req.input.FixSuggestions = fixSuggestions(req.input.Message, *req.fix)
+			}
+		}
 		var err error
 		if req.draftID == "" {
 			err = client.CreateDraft(ctx, number, req.revision, req.input)
@@ -80,8 +89,11 @@ func parseEditorText(content string) string {
 	return strings.TrimSpace(content)
 }
 
-// openEditor suspends the UI and edits the comment in the user's editor.
-func openEditor(initial string, context []string, req draftRequest) tea.Cmd {
+// openEditor suspends the UI and edits the comment in the user's editor;
+// tests replace it, as no editor runs there.
+var openEditor = openEditorProcess
+
+func openEditorProcess(initial string, context []string, req draftRequest) tea.Cmd {
 	f, err := os.CreateTemp("", "gerrit-comment-*.md")
 	if err != nil {
 		return func() tea.Msg { return editorClosedMsg{err: fmt.Errorf("create comment file: %w", err)} }

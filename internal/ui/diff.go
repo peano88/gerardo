@@ -65,6 +65,8 @@ type diffScreen struct {
 	sideBySide  bool
 	// focusThread is the root of the thread to put the cursor on once loaded.
 	focusThread string
+	// selection is the range of lines selected with V, if any.
+	selection *lineSelection
 	// listFiles is set when the range changed since the files were listed;
 	// prevRange is the range to go back to if no file differs in the new one.
 	listFiles bool
@@ -356,6 +358,11 @@ func (s *diffScreen) handleKey(key string) (screen, tea.Cmd) {
 
 	switch key {
 	case "esc":
+		if s.selection != nil {
+			s.selection = nil
+			s.refresh()
+			return s, nil
+		}
 		if s.query != "" {
 			s.setQuery("")
 			return s, nil
@@ -413,7 +420,19 @@ func (s *diffScreen) handleKey(key string) (screen, tea.Cmd) {
 	case "shift+tab":
 		return s, s.moveTo(s.index - 1)
 	case "c", "i", "enter":
+		if s.selection != nil {
+			return s, s.commentLines()
+		}
 		return s, s.comment()
+	case "V":
+		if s.selection != nil {
+			s.selection = nil
+			s.refresh()
+		} else {
+			s.startSelection()
+		}
+	case "E":
+		return s, s.suggestEdit()
 	case "r":
 		return s, s.reply()
 	case "A":
@@ -580,6 +599,8 @@ func (s *diffScreen) rerender() {
 	if s.fullContext {
 		context = -1
 	}
+	// The rows change: a selection of rows would no longer hold.
+	s.selection = nil
 	// One column is reserved for the cursor marker.
 	s.rendered = renderDiff(s.path(), s.diff, s.threads, diffOptions{
 		context:    context,
@@ -593,10 +614,17 @@ func (s *diffScreen) rerender() {
 // refresh redraws the cursor marker and keeps the cursor visible.
 func (s *diffScreen) refresh() {
 	var b strings.Builder
+	lo, hi := s.cursor, s.cursor
+	if s.selection != nil {
+		lo, hi = min(s.selection.anchor, s.cursor), max(s.selection.anchor, s.cursor)
+	}
 	for i, l := range s.rendered.lines {
-		if i == s.cursor {
+		switch {
+		case i == s.cursor:
 			b.WriteString(cursorStyle.Render("▌"))
-		} else {
+		case i >= lo && i <= hi:
+			b.WriteString(cursorStyle.Render("┃"))
+		default:
 			b.WriteByte(' ')
 		}
 		b.WriteString(l)
@@ -713,10 +741,15 @@ func (s *diffScreen) quickReply(message string) tea.Cmd {
 	}
 	req := draftRequest{revision: s.rng.revision(t.OnBase), input: replyInput(t, message, false)}
 	if d, ok := s.cursorDraft(); ok {
-		req = draftRequest{revision: strconv.Itoa(d.PatchSet), draftID: d.ID, input: draftInput(d)}
+		req = editRequest(d)
 		req.input.Message, req.input.Unresolved = message, new(false)
 	}
 	return s.saveDraft(req, fmt.Sprintf("%q draft saved", message))
+}
+
+// editRequest saves the draft d again, with the fix of its suggestion.
+func editRequest(d gerrit.CommentInfo) draftRequest {
+	return draftRequest{revision: strconv.Itoa(d.PatchSet), draftID: d.ID, input: draftInput(d), fix: draftFix(d)}
 }
 
 func draftInput(d gerrit.CommentInfo) gerrit.CommentInput {
@@ -725,10 +758,25 @@ func draftInput(d gerrit.CommentInfo) gerrit.CommentInput {
 		Path:       d.Path,
 		Side:       d.Side,
 		Line:       d.Line,
+		Range:      d.Range,
 		InReplyTo:  d.InReplyTo,
 		Message:    d.Message,
 		Unresolved: new(d.Unresolved),
 	}
+}
+
+// draftFix returns the part of the file the suggestion of a draft replaces,
+// so that the fix follows the edited suggestion.
+func draftFix(d gerrit.CommentInfo) *gerrit.FixReplacementInfo {
+	for _, f := range d.FixSuggestions {
+		for _, r := range f.Replacements {
+			return &gerrit.FixReplacementInfo{Path: r.Path, Range: r.Range}
+		}
+	}
+	if _, _, _, ok := suggestedCode(d.Message); ok && d.Range != nil {
+		return &gerrit.FixReplacementInfo{Path: d.Path, Range: d.Range}
+	}
+	return nil
 }
 
 func (s *diffScreen) editDraft() tea.Cmd {
@@ -738,7 +786,7 @@ func (s *diffScreen) editDraft() tea.Cmd {
 		return nil
 	}
 	t, _ := s.cursorThread()
-	req := draftRequest{revision: strconv.Itoa(d.PatchSet), draftID: d.ID, input: draftInput(d)}
+	req := editRequest(d)
 	return openEditor(d.Message, threadContext(gerrit.Thread{Comments: t.Comments[:len(t.Comments)-1]}), req)
 }
 
@@ -748,13 +796,13 @@ func (s *diffScreen) toggleResolved() tea.Cmd {
 		s.notice = "only your drafts can be marked resolved or unresolved"
 		return nil
 	}
-	in := draftInput(d)
-	in.Unresolved = new(!d.Unresolved)
+	req := editRequest(d)
+	req.input.Unresolved = new(!d.Unresolved)
 	notice := "draft marks the thread resolved"
 	if !d.Unresolved {
 		notice = "draft marks the thread unresolved"
 	}
-	return s.saveDraft(draftRequest{revision: strconv.Itoa(d.PatchSet), draftID: d.ID, input: in}, notice)
+	return s.saveDraft(req, notice)
 }
 
 func (s *diffScreen) deleteDraft() tea.Cmd {
@@ -824,6 +872,13 @@ func (s *diffScreen) Status() string {
 	if s.searching {
 		return s.searchInput.View()
 	}
+	if s.selection != nil && s.notice == "" {
+		where := "no line"
+		if lines, ok := s.selectedLines(); ok {
+			where = lines.where()
+		}
+		return dimStyle.Render("VISUAL "+where) + "   " + keyHints("j/k", "extend", "c", "comment", "E", "suggest edit", "esc", "cancel")
+	}
 	help := dimStyle.Render(fmt.Sprintf("[%d/%d] %s · %d threads (%d open, %d drafts)", s.index+1, len(s.paths), s.rng, len(s.threads), unresolved, drafts)) + "   " +
 		keyHints("]/[", "thread", "c", "comment", "r", "reply", "A/D", "ack/done", "s", s.layoutHint(), "p", "patch sets", "v", "publish", "?", "help")
 	if s.query != "" {
@@ -892,6 +947,10 @@ Folding and layout
 Comments
   c, i, enter         comment on the cursor line (file comment on the header);
                       on a thread, reply to it
+  V                   select lines from the cursor line, of its side; then
+                      j / k extend the selection, c comments on it
+  E                   suggest an edit of the selected lines, or of the
+                      cursor line, in a suggestion block of the comment
   r                   reply to the thread (edits your draft if there is one)
   A / D               reply "Ack" / "Done", resolving the thread
   e                   edit your draft

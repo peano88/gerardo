@@ -349,7 +349,7 @@ func (s *changeScreen) reply() tea.Cmd {
 	}
 	published := gerrit.Thread{Comments: slices.DeleteFunc(slices.Clone(t.Comments), func(c gerrit.CommentInfo) bool { return c.Draft })}
 	if _, draft := lastPublished(t); draft != nil {
-		req := draftRequest{revision: strconv.Itoa(draft.PatchSet), draftID: draft.ID, input: draftInput(*draft)}
+		req := editRequest(*draft)
 		return openEditor(draft.Message, threadContext(published), req)
 	}
 	return openEditor("", threadContext(published), replyRequest(t, "", t.Unresolved()))
@@ -362,7 +362,7 @@ func (s *changeScreen) quickReply(message string) tea.Cmd {
 	}
 	req := replyRequest(t, message, false)
 	if _, draft := lastPublished(t); draft != nil {
-		req = draftRequest{revision: strconv.Itoa(draft.PatchSet), draftID: draft.ID, input: draftInput(*draft)}
+		req = editRequest(*draft)
 		req.input.Message, req.input.Unresolved = message, new(false)
 	}
 	return saveDraft(s.client, s.number, req, fmt.Sprintf("%q draft saved · v to publish", message))
