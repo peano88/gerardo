@@ -454,3 +454,44 @@ func TestIntegrationFilePicker(t *testing.T) {
 		t.Fatalf("got cursor on %s", f.paths[f.cursor])
 	}
 }
+
+func TestIntegrationFoldProjects(t *testing.T) {
+	d := newDriver(t, "is:open (owner:self OR reviewer:self)")
+	dash := d.top().(*dashboard)
+	if n, _ := dash.selected(); n != 4210 {
+		t.Fatalf("the cursor should start on 4210, got %d", n)
+	}
+
+	// space folds the project of the change, the cursor staying on it.
+	d.press(" ")
+	v := d.view()
+	if strings.Contains(v, "Retry unavailable") || strings.Contains(v, "[WIP] Read") || !strings.Contains(v, "▸ acme/backend · 2 folded") {
+		t.Fatalf("the changes of acme/backend in My changes should be folded:\n%s", v)
+	}
+	if it := dash.items[dash.cursor]; !it.folded || it.group != "My changes/acme/backend" {
+		t.Fatalf("the cursor should be on the folded project, got %+v", it)
+	}
+	d.expect("2 changes folded · space to unfold", "Cache user profiles")
+
+	// The fold holds when the list is loaded again.
+	d.press("r")
+	d.expect("▸ acme/backend · 2 folded")
+
+	d.press("enter")
+	if n, _ := dash.selected(); n != 4210 {
+		t.Fatalf("enter should unfold, the cursor on the first change, got %d", n)
+	}
+
+	d.press("Z")
+	if v := d.view(); len(regexp.MustCompile(`· \d+ folded`).FindAllString(v, -1)) != 3 || strings.Contains(v, "Show the avatar") {
+		t.Fatalf("Z should fold every project:\n%s", v)
+	}
+	d.press("j")
+	if it := dash.items[dash.cursor]; !it.folded || it.group != "Reviews/acme/web" {
+		t.Fatalf("j should move between folded projects, got %+v", it)
+	}
+	d.press("Z")
+	if regexp.MustCompile(`· \d+ folded`).MatchString(d.view()) {
+		t.Fatalf("Z again should unfold everything:\n%s", d.view())
+	}
+}

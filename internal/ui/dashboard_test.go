@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -357,5 +358,26 @@ func TestDashboardGroupsByProject(t *testing.T) {
 	d.Update(keyRunes("p"))
 	if got := order(); got != "[▾ My changes (1)] mine [▾ Reviews (3)] backend 1 web backend 2" {
 		t.Fatalf("p should ungroup, got %s", got)
+	}
+}
+
+func TestFoldSearchResults(t *testing.T) {
+	changes := []gerrit.ChangeInfo{
+		{Number: 1, Project: "acme/web"}, {Number: 2, Project: "acme/backend"}, {Number: 3, Project: "acme/web"},
+	}
+	items := foldItems(groupChanges(changes, 0, true), map[string]bool{"/acme/web": true})
+	var got []string
+	for _, it := range items {
+		switch {
+		case it.folded:
+			got = append(got, "folded "+it.header)
+		case it.change == nil:
+			got = append(got, it.header)
+		default:
+			got = append(got, fmt.Sprint(it.change.Number))
+		}
+	}
+	if want := "folded acme/web · 2,acme/backend · 1,2"; strings.Join(got, ",") != want {
+		t.Fatalf("got %q, want %q", strings.Join(got, ","), want)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -77,6 +78,12 @@ type dashItem struct {
 	change  *gerrit.ChangeInfo
 	header  string
 	project bool
+	// group is the key of the group of a change, the innermost one, or of
+	// the group a header starts; count is the changes of a header.
+	group string
+	count int
+	// folded is set on the header of a group whose changes are hidden.
+	folded bool
 }
 
 // groupChanges puts the changes owned by selfID first, each group under a
@@ -102,11 +109,11 @@ func groupChanges(changes []gerrit.ChangeInfo, selfID int, byProject bool) []das
 			return
 		}
 		if title != "" {
-			items = append(items, dashItem{header: fmt.Sprintf("▾ %s (%d)", title, len(list))})
+			items = append(items, dashItem{header: fmt.Sprintf("▾ %s (%d)", title, len(list)), group: title, count: len(list)})
 		}
 		if !byProject {
 			for _, c := range list {
-				items = append(items, dashItem{change: c})
+				items = append(items, dashItem{change: c, group: title})
 			}
 			return
 		}
@@ -119,9 +126,10 @@ func groupChanges(changes []gerrit.ChangeInfo, selfID int, byProject bool) []das
 			perProject[c.Project] = append(perProject[c.Project], c)
 		}
 		for _, p := range order {
-			items = append(items, dashItem{header: fmt.Sprintf("%s · %d", p, len(perProject[p])), project: true})
+			key := title + "/" + p
+			items = append(items, dashItem{header: fmt.Sprintf("%s · %d", p, len(perProject[p])), project: true, group: key, count: len(perProject[p])})
 			for _, c := range perProject[p] {
-				items = append(items, dashItem{change: c})
+				items = append(items, dashItem{change: c, group: key})
 			}
 		}
 	}
@@ -173,6 +181,8 @@ type dashboard struct {
 
 	// written is the number of writes done when the list was loaded.
 	written int64
+	// folded are the groups whose changes are hidden, by key.
+	folded map[string]bool
 
 	showPreview bool
 	preview     viewport.Model
@@ -196,6 +206,7 @@ func newResults(client *gerrit.Client, query string, self *gerrit.AccountInfo, r
 		recent:      recent,
 		self:        self,
 		byProject:   GroupByProject,
+		folded:      map[string]bool{},
 		showPreview: true,
 		preview:     viewport.New(0, 0),
 		previews:    map[int]*gerrit.ChangeInfo{},
@@ -237,8 +248,74 @@ func (d *dashboard) listed() ([]gerrit.ChangeInfo, int) {
 func (d *dashboard) relist() {
 	prev, _ := d.selected()
 	listed, _ := d.listed()
-	d.items = groupChanges(listed, d.groupBy(), d.byProject)
+	d.items = foldItems(groupChanges(listed, d.groupBy(), d.byProject), d.folded)
 	d.selectNumber(prev)
+}
+
+// foldItems hides the changes of the folded groups, marking their header.
+func foldItems(items []dashItem, folded map[string]bool) []dashItem {
+	out := items[:0]
+	for _, it := range items {
+		switch {
+		case it.change != nil && folded[it.group]:
+			continue
+		case it.change == nil && folded[it.group]:
+			it.folded = true
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// toggleFold folds the group of the change under the cursor, or unfolds the
+// folded group under it, keeping the cursor on the group.
+func (d *dashboard) toggleFold() {
+	if d.cursor >= len(d.items) {
+		return
+	}
+	it := d.items[d.cursor]
+	if it.group == "" {
+		d.notice = notice{text: "group the changes by project (p) to fold them"}
+		return
+	}
+	if it.folded {
+		delete(d.folded, it.group)
+	} else {
+		d.folded[it.group] = true
+	}
+	d.relist()
+	d.selectGroup(it.group, !it.folded)
+}
+
+// toggleFoldAll unfolds every group when some are folded, else folds all.
+func (d *dashboard) toggleFoldAll() {
+	if len(d.folded) > 0 {
+		clear(d.folded)
+		d.relist()
+		return
+	}
+	for _, it := range d.items {
+		if it.change != nil && it.group != "" {
+			d.folded[it.group] = true
+		}
+	}
+	if len(d.folded) == 0 {
+		d.notice = notice{text: "group the changes by project (p) to fold them"}
+		return
+	}
+	d.relist()
+}
+
+// selectGroup puts the cursor on the header of a folded group, or on the
+// first change of an unfolded one.
+func (d *dashboard) selectGroup(group string, folded bool) {
+	for i, it := range d.items {
+		if it.group == group && (folded && it.change == nil || !folded && it.change != nil) {
+			d.cursor = i
+			d.scroll()
+			return
+		}
+	}
 }
 
 func (d *dashboard) fetch(start, limit int) tea.Cmd {
@@ -351,6 +428,12 @@ func (d *dashboard) Update(msg tea.Msg) (screen, tea.Cmd) {
 			d.showHidden = !d.showHidden
 			d.relist()
 			return d, tea.Batch(d.schedulePreview(), d.maybeLoadMore())
+		case " ":
+			d.toggleFold()
+			return d, d.schedulePreview()
+		case "Z":
+			d.toggleFoldAll()
+			return d, d.schedulePreview()
 		case "p":
 			d.byProject = !d.byProject
 			d.relist()
@@ -389,6 +472,10 @@ func (d *dashboard) Update(msg tea.Msg) (screen, tea.Cmd) {
 		case "enter":
 			n, ok := d.selected()
 			if !ok {
+				if d.cursor < len(d.items) && d.items[d.cursor].folded {
+					d.toggleFold()
+					return d, d.schedulePreview()
+				}
 				return d, nil
 			}
 			// The change may be voted on or commented, refresh it on return.
@@ -424,6 +511,11 @@ func (d *dashboard) selected() (int, bool) {
 	return d.items[d.cursor].change.Number, true
 }
 
+// foldable tells whether the changes are listed in groups.
+func (d *dashboard) foldable() bool {
+	return slices.ContainsFunc(d.items, func(it dashItem) bool { return it.group != "" })
+}
+
 func (d *dashboard) split() bool {
 	return d.showPreview && d.width >= previewMinWidth
 }
@@ -432,6 +524,12 @@ func (d *dashboard) split() bool {
 // once the cursor has stayed on it for previewDelay.
 func (d *dashboard) schedulePreview() tea.Cmd {
 	n, ok := d.selected()
+	if d.split() && !ok && d.cursor < len(d.items) && d.items[d.cursor].folded {
+		it := d.items[d.cursor]
+		d.previewFor = 0
+		d.preview.SetContent(dimStyle.Render(fmt.Sprintf("%s folded · space to unfold", plural(it.count, "change"))))
+		return nil
+	}
 	if !d.split() || !ok || n == d.previewFor {
 		return nil
 	}
@@ -480,7 +578,11 @@ func (d *dashboard) Status() string {
 	if d.byProject {
 		group = "ungroup"
 	}
-	hints := []string{"enter", "open", "/", "search", "p", group, "y", "copy number"}
+	hints := []string{"enter", "open", "/", "search", "p", group}
+	if d.foldable() {
+		hints = append(hints, "space", "fold", "Z", "fold all")
+	}
+	hints = append(hints, "y", "copy number")
 	if d.width >= previewMinWidth {
 		hints = append(hints, "J/K", "scroll preview", "P", "toggle preview")
 	}

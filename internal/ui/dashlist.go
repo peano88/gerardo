@@ -43,18 +43,19 @@ func newDashColumns(width int, compact bool) dashColumns {
 	return c
 }
 
-// changeIndexes returns the positions of the selectable items.
+// changeIndexes returns the positions of the selectable items: the changes
+// and the headers of folded groups.
 func (d *dashboard) changeIndexes() []int {
 	var idx []int
 	for i, it := range d.items {
-		if it.change != nil {
+		if it.change != nil || it.folded {
 			idx = append(idx, i)
 		}
 	}
 	return idx
 }
 
-// move moves the cursor by delta changes, skipping section headers.
+// move moves the cursor by delta changes, skipping unfolded headers.
 func (d *dashboard) move(delta int) {
 	idx := d.changeIndexes()
 	if len(idx) == 0 {
@@ -79,7 +80,7 @@ func (d *dashboard) selectNumber(n int) {
 		d.cursor = idx[0]
 	}
 	for _, i := range idx {
-		if d.items[i].change.Number == n {
+		if c := d.items[i].change; c != nil && c.Number == n {
 			d.cursor = i
 		}
 	}
@@ -124,6 +125,8 @@ func (d *dashboard) listView(width int) string {
 	end := min(len(d.items), d.offset+d.listHeight())
 	for i := d.offset; i < end; i++ {
 		switch {
+		case d.items[i].folded:
+			lines = append(lines, foldedLine(d.items[i], width, i == d.cursor))
 		case d.items[i].project:
 			lines = append(lines, projectLine(d.items[i].header))
 		case d.items[i].change == nil:
@@ -194,6 +197,24 @@ func (d *dashboard) columnHeader(c dashColumns) string {
 func sectionLine(title string, width int) string {
 	rule := max(width-listGutter-ansi.StringWidth(title)-1, 0)
 	return strings.Repeat(" ", listGutter) + sectionStyle.Render(title) + " " + dimStyle.Render(strings.Repeat("─", rule))
+}
+
+// foldedLine is the header of a folded group, which the cursor can be on.
+func foldedLine(it dashItem, width int, selected bool) string {
+	base := lipgloss.NewStyle()
+	bar := " "
+	if selected {
+		base, bar = base.Background(selectedBg), "▌"
+	}
+	title := strings.TrimPrefix(it.header, "▾ ")
+	nameStyle := sectionStyle
+	if it.project {
+		name, count, _ := strings.Cut(title, " · ")
+		title, nameStyle = name+dimStyle.Inherit(base).Render(" · "+count), numberStyle.Bold(true)
+	}
+	text := lipgloss.NewStyle().Foreground(accent).Inherit(base).Render(bar) + base.Render(strings.Repeat(" ", listGutter-1)) +
+		sectionStyle.Inherit(base).Render("▸ ") + nameStyle.Inherit(base).Render(title) + dimStyle.Inherit(base).Render(" folded")
+	return base.Width(width).Render(text)
 }
 
 func projectLine(title string) string {
