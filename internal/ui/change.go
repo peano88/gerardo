@@ -18,6 +18,7 @@ import (
 type changeLoadedMsg struct {
 	number   int
 	change   *gerrit.ChangeInfo
+	related  []gerrit.RelatedChangeInfo
 	comments map[string][]gerrit.CommentInfo
 	drafts   map[string][]gerrit.CommentInfo
 	err      error
@@ -47,6 +48,8 @@ type changeScreen struct {
 
 	// dialog is the open confirmation dialog, if any.
 	dialog dialog
+	// related is the relation chain of the change, empty when it has none.
+	related []gerrit.RelatedChangeInfo
 }
 
 type relatedLoadedMsg struct {
@@ -72,14 +75,17 @@ func (s *changeScreen) Init() tea.Cmd {
 		var (
 			wg                              sync.WaitGroup
 			change                          *gerrit.ChangeInfo
+			related                         []gerrit.RelatedChangeInfo
 			comments, drafts                map[string][]gerrit.CommentInfo
 			changeErr, commentErr, draftErr error
 		)
 		wg.Go(func() { change, changeErr = client.GetChange(ctx, number) })
+		// Without its relation chain, the change is still shown.
+		wg.Go(func() { related, _ = client.RelatedChanges(ctx, number) })
 		wg.Go(func() { comments, commentErr = client.ListComments(ctx, number) })
 		wg.Go(func() { drafts, draftErr = client.ListDrafts(ctx, number) })
 		wg.Wait()
-		return changeLoadedMsg{number: s.number, change: change, comments: comments, drafts: drafts,
+		return changeLoadedMsg{number: s.number, change: change, related: related, comments: comments, drafts: drafts,
 			err: errors.Join(changeErr, commentErr, draftErr)}
 	}
 }
@@ -135,7 +141,7 @@ func (s *changeScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 		s.loading, s.err = false, msg.err
 		if msg.change != nil {
 			first := s.change == nil
-			s.change = msg.change
+			s.change, s.related = msg.change, msg.related
 			s.setComments(msg.comments, msg.drafts)
 			s.render()
 			if first {
@@ -193,6 +199,11 @@ func (s *changeScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			return s, nil
 		case "R":
 			return s, s.askRebase()
+		case "P":
+			return s, s.openParent()
+		case "L":
+			s.openRelated()
+			return s, nil
 		case "W":
 			return s, s.toggleWorkInProgress()
 		case "a":
@@ -402,12 +413,26 @@ func (s *changeScreen) askSubmit() {
 	case c == nil:
 	case c.Status != "NEW":
 		s.notice = notice{text: "only open changes can be submitted"}
-	case !c.Submittable:
-		s.notice = notice{text: "the change is not submittable yet: check its votes and requirements"}
 	default:
+		ok, reason := gerrit.SubmitState(c)
+		if !ok {
+			s.notice = notice{text: s.notSubmittable(reason)}
+			return
+		}
+		details := []string{c.Subject, dimStyle.Render(c.Project + " · " + c.Branch), "", "This merges the change into " + c.Branch + "."}
+		if below := openParents(c.Number, s.related); len(below) > 0 {
+			what := "the change"
+			if len(below) > 1 {
+				what = fmt.Sprintf("the %d changes", len(below))
+			}
+			details = append(details, "", "It also merges "+what+" it is stacked on:")
+			for _, r := range below {
+				details = append(details, fmt.Sprintf("  %d  %s", r.Number, r.Commit.Subject))
+			}
+		}
 		s.dialog = &confirmation{
 			title:   fmt.Sprintf("Submit change %d?", c.Number),
-			details: []string{c.Subject, dimStyle.Render(c.Project + " · " + c.Branch), "", "This merges the change into " + c.Branch + "."},
+			details: details,
 			verb:    "submit",
 			run:     s.action("submitted", func(ctx context.Context, n string) error { return s.client.Submit(ctx, n) }),
 		}
@@ -555,8 +580,14 @@ func (s *changeScreen) Status() string {
 
 func (s *changeScreen) actionHints() []string {
 	hints := []string{"]/[", "comments", "f", "files", "v", "vote", "a", "actions"}
+	if _, ok := parentOf(s.number, s.related); ok {
+		hints = append(hints, "P", "parent")
+	}
+	if len(s.related) > 1 {
+		hints = append(hints, "L", "related")
+	}
 	if s.change != nil && s.change.Status == "NEW" {
-		if s.change.Submittable {
+		if ok, _ := gerrit.SubmitState(s.change); ok {
 			hints = append(hints, "S", "submit")
 		}
 		hints = append(hints, "R", "rebase")
@@ -586,6 +617,7 @@ func (s *changeScreen) render() {
 		commentsByID: s.commentsByID,
 		draftReplies: s.draftReplies,
 		selected:     s.selected,
+		related:      s.related,
 	})
 	s.positions = positions
 	if !slices.ContainsFunc(positions, func(p commentPos) bool { return p.id == s.selected }) {

@@ -51,8 +51,9 @@ type comments = map[string][]gerrit.CommentInfo
 // newer are the fields the client uses only with the Gerrit versions
 // documenting them, from the version given as major and minor.
 var newer = map[string][2]int{
-	"CommentInfo.fix_suggestions":  {3, 10},
-	"CommentInput.fix_suggestions": {3, 10},
+	"CommentInfo.fix_suggestions":   {3, 10},
+	"CommentInput.fix_suggestions":  {3, 10},
+	"RelatedChangeInfo.submittable": {3, 7},
 }
 
 // responses are the types the client decodes the responses of endpoints into.

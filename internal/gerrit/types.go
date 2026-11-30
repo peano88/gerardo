@@ -126,6 +126,24 @@ type RelatedChangeInfo struct {
 	CurrentRevisionNumber int        `json:"_current_revision_number"`
 	Status                string     `json:"status"`
 	Commit                CommitInfo `json:"commit"`
+	// Submittable is sent from Gerrit 3.7.
+	Submittable *bool `json:"submittable"`
+}
+
+// SubmitState tells whether the current patch set of change can be
+// submitted, with the changes it is stacked on, and why not when Gerrit says.
+// It needs the actions of the current revision, else it only knows about
+// change itself.
+func SubmitState(change *ChangeInfo) (ok bool, reason string) {
+	if rev, found := change.Current(); found {
+		if a, found := rev.Actions["submit"]; found {
+			if a.Enabled {
+				return true, ""
+			}
+			return false, a.Title
+		}
+	}
+	return change.Submittable, ""
 }
 
 // HashtagsInput adds hashtags to a change and removes others.

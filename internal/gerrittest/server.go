@@ -624,27 +624,62 @@ func (s *Server) ported(c *Change, ps int) map[string][]gerrit.CommentInfo {
 	return byPath(out)
 }
 
+// related returns the relation chain of c, as Gerrit orders it: the changes
+// stacked on it first, then c, then the changes it is stacked on.
 func (s *Server) related(c *Change) map[string][]gerrit.RelatedChangeInfo {
-	var chain []gerrit.RelatedChangeInfo
-	p := s.change(c.ParentChange)
-	if p == nil {
+	chain := []*Change{c}
+	for p := s.change(c.ParentChange); p != nil; p = s.change(p.ParentChange) {
+		chain = append(chain, p)
+	}
+	for top := c; ; {
+		i := slices.IndexFunc(s.changes, func(o *Change) bool { return o.ParentChange == top.Number })
+		if i < 0 {
+			break
+		}
+		top = s.changes[i]
+		chain = append([]*Change{top}, chain...)
+	}
+	if len(chain) == 1 {
 		return map[string][]gerrit.RelatedChangeInfo{"changes": {}}
 	}
-	for _, ch := range []*Change{c, p} {
+	var out []gerrit.RelatedChangeInfo
+	for i, ch := range chain {
+		// The revision of a parent is the one its child is based on.
 		rev := len(ch.PatchSets)
-		if ch == p {
-			for i := range p.PatchSets {
-				if commitID(p.Number, i+1) == c.PatchSets[len(c.PatchSets)-1].parent {
-					rev = i + 1
+		if i > 0 {
+			child := chain[i-1]
+			for ps := range ch.PatchSets {
+				if commitID(ch.Number, ps+1) == child.PatchSets[len(child.PatchSets)-1].parent {
+					rev = ps + 1
 				}
 			}
 		}
-		chain = append(chain, gerrit.RelatedChangeInfo{
+		r := gerrit.RelatedChangeInfo{
 			Number: ch.Number, RevisionNumber: rev, CurrentRevisionNumber: len(ch.PatchSets), Status: ch.Status,
 			Commit: gerrit.CommitInfo{Commit: commitID(ch.Number, rev), Subject: ch.Subject},
-		})
+		}
+		if gerrit.VersionAtLeast(s.version, 3, 7) {
+			r.Submittable = new(submittable(ch))
+		}
+		out = append(out, r)
 	}
-	return map[string][]gerrit.RelatedChangeInfo{"changes": chain}
+	return map[string][]gerrit.RelatedChangeInfo{"changes": out}
+}
+
+// submittedTogether returns c and the open changes it is stacked on, which
+// Gerrit submits with it, the parents first.
+func (s *Server) submittedTogether(c *Change) []*Change {
+	var out []*Change
+	for p := s.change(c.ParentChange); p != nil && p.Status == "NEW"; p = s.change(p.ParentChange) {
+		out = append([]*Change{p}, out...)
+	}
+	return append(out, c)
+}
+
+// notReady lists the changes submitted together with c that are not
+// submittable.
+func (s *Server) notReady(c *Change) []*Change {
+	return slices.DeleteFunc(s.submittedTogether(c), func(o *Change) bool { return submittable(o) })
 }
 
 func (s *Server) postReview(c *Change, ps int, in gerrit.ReviewInput) (any, error) {
@@ -728,13 +763,22 @@ func submittable(c *Change) bool {
 	return crHi == 2 && crLo > -2 && vHi == 1 && vLo == 0
 }
 
+// submit merges c with the open changes it is stacked on, which must all be
+// submittable.
 func (s *Server) submit(c *Change) (any, error) {
-	if !submittable(c) {
-		return nil, errorf(http.StatusConflict, "change %d is not submittable", c.Number)
+	together := s.submittedTogether(c)
+	if blocked := s.notReady(c); len(blocked) > 0 {
+		var problems []string
+		for _, b := range blocked {
+			problems = append(problems, fmt.Sprintf("Change %d: Change %d must be submitted with change %d but %d is not ready: submit requirement 'Code-Review' is unsatisfied.", b.Number, c.Number, b.Number, b.Number))
+		}
+		return nil, errorf(http.StatusConflict, "Failed to submit %d changes due to the following problems:\n%s", len(together), strings.Join(problems, "\n"))
 	}
-	c.Status = "MERGED"
-	c.Attention = nil
-	s.addMessage(c, s.self, len(c.PatchSets), "Change has been successfully merged")
+	for _, ch := range together {
+		ch.Status = "MERGED"
+		ch.Attention = nil
+		s.addMessage(ch, s.self, len(ch.PatchSets), "Change has been successfully merged")
+	}
 	return map[string]string{"status": c.Status}, nil
 }
 
@@ -773,7 +817,15 @@ func (s *Server) revisionActions(c *Change) map[string]gerrit.ActionInfo {
 		"cherrypick": {Method: http.MethodPost, Label: "Cherry Pick", Title: "Cherry pick change to a different branch", Enabled: true},
 	}
 	if c.Status == "NEW" {
-		actions["submit"] = gerrit.ActionInfo{Method: http.MethodPost, Label: "Submit", Title: "Submit patch set", Enabled: submittable(c)}
+		submit := gerrit.ActionInfo{Method: http.MethodPost, Label: "Submit", Title: "Submit patch set", Enabled: submittable(c)}
+		if blocked := s.notReady(c); submit.Enabled && len(blocked) > 0 {
+			var numbers []string
+			for _, b := range blocked {
+				numbers = append(numbers, strconv.Itoa(b.Number))
+			}
+			submit.Enabled, submit.Title = false, "Problems with change(s): "+strings.Join(numbers, ", ")
+		}
+		actions["submit"] = submit
 		actions["rebase"] = gerrit.ActionInfo{Method: http.MethodPost, Label: "Rebase", Title: "Rebase onto tip of branch or parent change", Enabled: true}
 	}
 	return actions

@@ -63,7 +63,7 @@ func changeBadges(c *gerrit.ChangeInfo) string {
 	if c.WorkInProgress {
 		badges = append(badges, wipBadge.Render("WIP"))
 	}
-	if c.Submittable {
+	if ok, _ := gerrit.SubmitState(c); ok {
 		badges = append(badges, submittableBadge.Render("SUBMITTABLE"))
 	}
 	return strings.Join(badges, " ")
@@ -129,6 +129,8 @@ type changeView struct {
 	draftReplies map[string][]gerrit.CommentInfo
 	// selected is the ID of the highlighted comment.
 	selected string
+	// related is the relation chain of the change, as Gerrit orders it.
+	related []gerrit.RelatedChangeInfo
 }
 
 // commentPos is the line a comment starts on in a rendered change.
@@ -201,6 +203,8 @@ func renderChangeLayout(c *gerrit.ChangeInfo, width int, view changeView) (strin
 		fmt.Fprintf(&b, "  %s %s  %s\n", decisiveStyle.Width(2).Render(decisive),
 			lipgloss.NewStyle().Width(nameWidth).Render(name), strings.Join(votes, dimStyle.Render(", ")))
 	}
+
+	b.WriteString(relationChain(c.Number, view.related, width))
 
 	if hasRev && rev.Commit != nil {
 		b.WriteString(headingStyle.Render("Commit message") + "\n")

@@ -495,3 +495,34 @@ func TestIntegrationFoldProjects(t *testing.T) {
 		t.Fatalf("Z again should unfold everything:\n%s", d.view())
 	}
 }
+
+func TestIntegrationRelationChain(t *testing.T) {
+	d := newDriver(t, "change:4216")
+	d.press("enter")
+	d.expect("Relation chain (2)", "this change", "Cache user profiles in memory  · parent · not ready · based on PS1 of 2", "P parent", "L related")
+	s := d.top().(*changeScreen)
+	if v := d.view(); strings.Contains(v, "SUBMITTABLE") || strings.Contains(s.Status(), "S submit") {
+		t.Fatalf("4216 is approved, but stacked on 4215 which is not ready:\n%s", v)
+	}
+	d.press("S")
+	d.expect("not ready: 4215 (Cache user profiles in memory)")
+
+	d.press("P")
+	if p, ok := d.top().(*changeScreen); !ok || p.number != 4215 {
+		t.Fatalf("P should open the parent, got %T", d.top())
+	}
+	d.press("q", "L")
+	d.expect("Relation chain", "stacked on top first")
+	d.press("esc")
+
+	// Once its parent is approved, submitting merges both.
+	d.srv.Review(4215, gerrittest.Sam.AccountID, 2, map[string]int{"Code-Review": 2}, "")
+	d.press("r", "S")
+	d.expect("Submit change 4216?", "It also merges the change it is stacked on:", "4215  Cache user profiles in memory")
+	d.press("y")
+	for _, n := range []int{4215, 4216} {
+		if ch, _ := d.srv.Change(n); ch.Status != "MERGED" {
+			t.Fatalf("%d should be merged, got %s", n, ch.Status)
+		}
+	}
+}

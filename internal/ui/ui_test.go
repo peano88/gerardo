@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -438,5 +439,30 @@ func TestChangeURL(t *testing.T) {
 		if got := changeURL(gerrit.NewClient(base, "u", "p"), c); got != want {
 			t.Errorf("%s: got %q, want %q", base, got, want)
 		}
+	}
+}
+
+func TestRelationChainLimit(t *testing.T) {
+	var related []gerrit.RelatedChangeInfo
+	for n := 7; n >= 1; n-- {
+		related = append(related, gerrit.RelatedChangeInfo{Number: n, Status: "NEW", Commit: gerrit.CommitInfo{Subject: fmt.Sprintf("change %d", n)}})
+	}
+	// Change 5 has 2 changes on top and 4 below: the 4 nearest, parents
+	// first, are shown.
+	lines := plainLines(relationChain(5, related, 120))
+	got := strings.Join(lines, "\n")
+	for _, want := range []string{"Relation chain (7)", "↑ 2 more stacked on top", "change 4", "change 1", "this change"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "change 6") || strings.Contains(got, "more below") {
+		t.Fatalf("only the 4 parents should be shown:\n%s", got)
+	}
+
+	// Near the bottom of the chain, the changes on top fill the rest.
+	got = strings.Join(plainLines(relationChain(2, related, 120)), "\n")
+	if !strings.Contains(got, "change 1") || !strings.Contains(got, "change 5") || !strings.Contains(got, "↑ 2 more") || strings.Contains(got, "change 6") {
+		t.Fatalf("got:\n%s", got)
 	}
 }

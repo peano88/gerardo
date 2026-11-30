@@ -266,6 +266,8 @@ func Demo(now time.Time) *Server {
 	s.Upload(4215, PatchSet{Files: map[string]string{"profiles/cache.go": cachePS2, "profiles/service.go": cachedService},
 		Message: "Cache user profiles in memory\n\nProfiles are read on every request but rarely change."})
 	s.Review(4215, Bot.AccountID, 2, verified, "Build succeeded.")
+	s.Review(4216, Bot.AccountID, 1, verified, "Build succeeded.")
+	s.Review(4216, Sam.AccountID, 1, map[string]int{"Code-Review": 2}, "")
 	s.setAttention(4215, Alex.AccountID)
 	s.setAttention(4216, Alex.AccountID)
 
