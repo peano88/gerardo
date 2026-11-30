@@ -211,6 +211,11 @@ func (s *changeScreen) Update(msg tea.Msg) (screen, tea.Cmd) {
 			return s, s.quickReply("Done")
 		case "y":
 			return s, copyNumber(s.number)
+		case "Y":
+			if s.change != nil {
+				return s, copyLink(s.client, s.change)
+			}
+			return s, nil
 		case "m":
 			s.allPatchSets = !s.allPatchSets
 			s.render()
@@ -556,7 +561,7 @@ func (s *changeScreen) actionHints() []string {
 		}
 		hints = append(hints, "R", "rebase")
 	}
-	return append(hints, "#", "hashtags", "m", s.messagesHint(), "y", "copy number", "r", "reload", "esc", "back")
+	return append(hints, "#", "hashtags", "m", s.messagesHint(), "y/Y", "copy number/link", "r", "reload", "esc", "back")
 }
 
 func (s *changeScreen) messagesHint() string {

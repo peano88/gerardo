@@ -427,3 +427,16 @@ func TestQuitWaitsForWrites(t *testing.T) {
 		t.Fatal("a second ctrl+c should quit at once")
 	}
 }
+
+func TestChangeURL(t *testing.T) {
+	c := &gerrit.ChangeInfo{Number: 4210, Project: "acme/backend"}
+	for base, want := range map[string]string{
+		"https://review.example.com":  "https://review.example.com/c/acme/backend/+/4210",
+		"https://review.example.com/": "https://review.example.com/c/acme/backend/+/4210",
+		"https://example.com/gerrit":  "https://example.com/gerrit/c/acme/backend/+/4210",
+	} {
+		if got := changeURL(gerrit.NewClient(base, "u", "p"), c); got != want {
+			t.Errorf("%s: got %q, want %q", base, got, want)
+		}
+	}
+}

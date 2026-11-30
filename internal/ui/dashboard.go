@@ -447,6 +447,11 @@ func (d *dashboard) Update(msg tea.Msg) (screen, tea.Cmd) {
 				return d, copyNumber(n)
 			}
 			return d, nil
+		case "Y":
+			if d.cursor < len(d.items) && d.items[d.cursor].change != nil {
+				return d, copyLink(d.client, d.items[d.cursor].change)
+			}
+			return d, nil
 		case "up", "k":
 			return d, d.moveBy(-1)
 		case "down", "j":
@@ -582,7 +587,7 @@ func (d *dashboard) Status() string {
 	if d.foldable() {
 		hints = append(hints, "space", "fold", "Z", "fold all")
 	}
-	hints = append(hints, "y", "copy number")
+	hints = append(hints, "y/Y", "copy number/link")
 	if d.width >= previewMinWidth {
 		hints = append(hints, "J/K", "scroll preview", "P", "toggle preview")
 	}
