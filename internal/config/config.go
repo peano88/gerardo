@@ -12,6 +12,7 @@
 //	  "services/accounts/billing",
 //	]
 //	hashtags = ["auto-submit"]
+//	sort = "number"
 package config
 
 import (
@@ -39,6 +40,8 @@ type Config struct {
 	VisiblePaths []string `toml:"visible_paths"`
 	// Hashtags are offered when editing the hashtags of a change.
 	Hashtags []string `toml:"hashtags"`
+	// Sort is the order of the change lists: updated, created or number.
+	Sort string `toml:"sort"`
 }
 
 // Default returns the settings used when the file does not set them.
@@ -47,6 +50,7 @@ func Default() Config {
 		Query:          "is:open (owner:self OR reviewer:self)",
 		Style:          "catppuccin-mocha",
 		PageSize:       50,
+		Sort:           "updated",
 		GroupByProject: true,
 	}
 }
@@ -95,6 +99,11 @@ func parse(content string, c *Config) error {
 	}
 	if c.PageSize < 1 || c.PageSize > 500 {
 		return errors.New("page_size: must be between 1 and 500")
+	}
+	switch c.Sort {
+	case "updated", "created", "number":
+	default:
+		return fmt.Errorf("sort: %q is not one of updated, created or number", c.Sort)
 	}
 	return nil
 }

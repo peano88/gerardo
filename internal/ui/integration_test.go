@@ -3,6 +3,7 @@ package ui
 import (
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -524,5 +525,42 @@ func TestIntegrationRelationChain(t *testing.T) {
 		if ch, _ := d.srv.Change(n); ch.Status != "MERGED" {
 			t.Fatalf("%d should be merged, got %s", n, ch.Status)
 		}
+	}
+}
+
+func TestIntegrationSortChanges(t *testing.T) {
+	d := newDriver(t, "is:open (owner:self OR reviewer:self)")
+	dash := d.top().(*dashboard)
+	// group returns the changes listed in the group of key, in order.
+	group := func(key string) []int {
+		var out []int
+		for _, it := range dash.items {
+			if it.change != nil && it.group == key {
+				out = append(out, it.change.Number)
+			}
+		}
+		return out
+	}
+	const mine = "My changes/acme/backend"
+	if got := group(mine); !slices.Equal(got, []int{4210, 4221}) {
+		t.Fatalf("by update, got %v", got)
+	}
+	d.expect("Upd↓", "o/O sort by created/reverse")
+
+	d.press("o")
+	d.expect("Age↓")
+	if got := group(mine); !slices.Equal(got, []int{4221, 4210}) {
+		t.Fatalf("by creation, the newest first, got %v", got)
+	}
+
+	d.press("o")
+	d.expect("#↓", "Upd ")
+	if got := group(mine); !slices.Equal(got, []int{4221, 4210}) {
+		t.Fatalf("by number, got %v", got)
+	}
+	d.press("O")
+	d.expect("#↑")
+	if got := group(mine); !slices.Equal(got, []int{4210, 4221}) {
+		t.Fatalf("by number, lowest first, got %v", got)
 	}
 }

@@ -53,6 +53,7 @@ func TestLoadErrors(t *testing.T) {
 		"colour = \"blue\"":           "unknown setting colour",
 		"side_by_side = maybe":        `line 1 (last key "side_by_side")`,
 		"page_size = 0":               "page_size: must be between 1 and 500",
+		`sort = "size"`:               `sort: "size" is not one of updated, created or number`,
 		"just words":                  "line 1",
 		`hidden_paths = "accounts/*"`: "incompatible types",
 		`hidden_paths = [accounts/*]`: `line 1 (last key "hidden_paths")`,

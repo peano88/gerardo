@@ -1059,6 +1059,7 @@ func (s *Server) info(c *Change, opts []string) *gerrit.ChangeInfo {
 		WorkInProgress: c.WorkInProgress,
 		Owner:          *s.account(c.Owner),
 		Updated:        gerrit.Timestamp{Time: c.Updated},
+		Created:        gerrit.Timestamp{Time: c.PatchSets[0].created},
 		Insertions:     ins,
 		Deletions:      del,
 		Labels:         map[string]gerrit.LabelInfo{},

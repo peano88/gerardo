@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -31,6 +32,16 @@ const (
 
 type dashColumns struct {
 	number, subject, owner, vote, comments, updated int
+	// created shows when the changes were created rather than updated.
+	created bool
+}
+
+// date is the time shown in the date column for c.
+func (cols dashColumns) date(c *gerrit.ChangeInfo) time.Time {
+	if cols.created {
+		return c.Created.Time
+	}
+	return c.Updated.Time
 }
 
 func newDashColumns(width int, compact bool) dashColumns {
@@ -118,6 +129,7 @@ func (d *dashboard) scroll() {
 
 func (d *dashboard) listView(width int) string {
 	cols := newDashColumns(width, d.split())
+	cols.created = d.order == "created"
 	lines := []string{d.columnHeader(cols)}
 	if len(d.items) == 0 && !d.loading {
 		lines = append(lines, strings.Repeat(" ", listGutter)+dimStyle.Render("No changes match "+d.query))
@@ -175,8 +187,38 @@ func (d *dashboard) TitleInfo() string {
 			count = fmt.Sprintf("%d+ changes", len(listed))
 		}
 		info = append(info, dimStyle.Render(count))
+		if d.more && (d.order != "updated" || d.reversed) {
+			info = append(info, unresolvedSt.Render("sorted among those loaded"))
+		}
 	}
 	return strings.Join(info, dimStyle.Render("  ·  "))
+}
+
+// sorted marks the title of the column the list is sorted by.
+func (d *dashboard) sorted(order, title string) string {
+	switch {
+	case d.order != order:
+		return title
+	case d.reversed:
+		return title + "↑"
+	}
+	return title + "↓"
+}
+
+// dateOrder is the order of the date column: the age of the changes when
+// sorted by creation, else their last update.
+func (d *dashboard) dateOrder() string {
+	if d.order == "created" {
+		return "created"
+	}
+	return "updated"
+}
+
+func (d *dashboard) dateColumn() string {
+	if d.order == "created" {
+		return "Age"
+	}
+	return "Upd"
 }
 
 func (d *dashboard) columnHeader(c dashColumns) string {
@@ -184,13 +226,13 @@ func (d *dashboard) columnHeader(c dashColumns) string {
 		return renderCell(columnStyle, lipgloss.NewStyle(), s, w, right)
 	}
 	return strings.Repeat(" ", listGutter) + strings.Join([]string{
-		cell("#", c.number, true),
+		cell(d.sorted("number", "#"), c.number, true),
 		cell("Subject", c.subject, false),
 		cell("Owner", c.owner, false),
 		cell("CR", c.vote, false),
 		cell("V", c.vote, false),
 		cell("Cmt", c.comments, true),
-		cell("Upd", c.updated, true),
+		cell(d.sorted(d.dateOrder(), d.dateColumn()), c.updated, true),
 	}, cellGap)
 }
 
@@ -254,7 +296,7 @@ func changeLine(c *gerrit.ChangeInfo, cols dashColumns, selected, attn bool) str
 		renderCell(crStyle, base, cr, cols.vote, false),
 		renderCell(vStyle, base, v, cols.vote, false),
 		renderCell(unresolvedSt, base, unresolved(c.UnresolvedCommentCount), cols.comments, true),
-		renderCell(dimStyle, base, relativeTime(c.Updated.Time), cols.updated, true),
+		renderCell(dimStyle, base, relativeTime(cols.date(c)), cols.updated, true),
 	}, gap)
 }
 

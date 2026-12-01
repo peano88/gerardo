@@ -228,6 +228,7 @@ type ChangeInfo struct {
 	WorkInProgress         bool                    `json:"work_in_progress"`
 	Submittable            bool                    `json:"submittable"`
 	Owner                  AccountInfo             `json:"owner"`
+	Created                Timestamp               `json:"created"`
 	Updated                Timestamp               `json:"updated"`
 	Insertions             int                     `json:"insertions"`
 	Deletions              int                     `json:"deletions"`

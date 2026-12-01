@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -183,6 +184,10 @@ type dashboard struct {
 	written int64
 	// folded are the groups whose changes are hidden, by key.
 	folded map[string]bool
+	// order is the sort order of the changes, one of sortOrders, the most
+	// recent or highest first unless reversed.
+	order    string
+	reversed bool
 
 	showPreview bool
 	preview     viewport.Model
@@ -207,6 +212,7 @@ func newResults(client *gerrit.Client, query string, self *gerrit.AccountInfo, r
 		self:        self,
 		byProject:   GroupByProject,
 		folded:      map[string]bool{},
+		order:       Sort,
 		showPreview: true,
 		preview:     viewport.New(0, 0),
 		previews:    map[int]*gerrit.ChangeInfo{},
@@ -232,16 +238,45 @@ func (d *dashboard) maybeLoadMore() tea.Cmd {
 
 // listed returns the changes to list, and how many the path filter hides.
 func (d *dashboard) listed() ([]gerrit.ChangeInfo, int) {
-	if d.showHidden || !paths.active() {
-		return d.changes, 0
-	}
 	var out []gerrit.ChangeInfo
 	for i := range d.changes {
-		if !paths.hides(&d.changes[i]) {
+		if d.showHidden || !paths.active() || !paths.hides(&d.changes[i]) {
 			out = append(out, d.changes[i])
 		}
 	}
+	d.sortChanges(out)
 	return out, len(d.changes) - len(out)
+}
+
+// sortOrders are the orders of the change lists, the first as Gerrit sends
+// them.
+var sortOrders = []string{"updated", "created", "number"}
+
+// sortChanges orders changes by the sort order of the list, the most recent
+// or highest first unless reversed.
+func (d *dashboard) sortChanges(changes []gerrit.ChangeInfo) {
+	slices.SortStableFunc(changes, func(a, b gerrit.ChangeInfo) int {
+		var n int
+		switch d.order {
+		case "created":
+			n = b.Created.Compare(a.Created.Time)
+		case "number":
+			n = cmp.Compare(b.Number, a.Number)
+		default:
+			n = b.Updated.Compare(a.Updated.Time)
+		}
+		if d.reversed {
+			n = -n
+		}
+		return n
+	})
+}
+
+// cycleOrder sorts the list by the next order.
+func (d *dashboard) cycleOrder() {
+	i := slices.Index(sortOrders, d.order)
+	d.order = sortOrders[(i+1)%len(sortOrders)]
+	d.relist()
 }
 
 // relist lists the changes again, keeping the selection.
@@ -434,6 +469,13 @@ func (d *dashboard) Update(msg tea.Msg) (screen, tea.Cmd) {
 		case "Z":
 			d.toggleFoldAll()
 			return d, d.schedulePreview()
+		case "o":
+			d.cycleOrder()
+			return d, d.schedulePreview()
+		case "O":
+			d.reversed = !d.reversed
+			d.relist()
+			return d, d.schedulePreview()
 		case "p":
 			d.byProject = !d.byProject
 			d.relist()
@@ -587,7 +629,8 @@ func (d *dashboard) Status() string {
 	if d.foldable() {
 		hints = append(hints, "space", "fold", "Z", "fold all")
 	}
-	hints = append(hints, "y/Y", "copy number/link")
+	next := sortOrders[(slices.Index(sortOrders, d.order)+1)%len(sortOrders)]
+	hints = append(hints, "o/O", "sort by "+next+"/reverse", "y/Y", "copy number/link")
 	if d.width >= previewMinWidth {
 		hints = append(hints, "J/K", "scroll preview", "P", "toggle preview")
 	}

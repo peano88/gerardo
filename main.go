@@ -67,7 +67,7 @@ func run() error {
 		fmt.Println("gerardo", appVersion())
 		return nil
 	}
-	ui.PageSize, ui.GroupByProject = cfg.PageSize, cfg.GroupByProject
+	ui.PageSize, ui.GroupByProject, ui.Sort = cfg.PageSize, cfg.GroupByProject, cfg.Sort
 	if *demo {
 		// The settings of a real server could hide the demo changes.
 		demoQuery := config.Default().Query
